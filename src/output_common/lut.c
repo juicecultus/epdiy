@@ -166,19 +166,22 @@ __attribute__((optimize("O3"))) static inline uint8_t lookup_pixels_in_VE_LUT(
 /**
  * Lookup accelerated by the S3 Vector Extensions.
  * Expects aligned buffers and a length that is divisible by 16.
+ *
+ * This is a portable C fallback implementation. On platforms where
+ * vector extensions are available, an optimized assembly version may
+ * be provided separately, but for our build we rely on this version
+ * only to avoid duplicate object targets.
  */
 void IRAM_ATTR calc_epd_input_1ppB_1k_S3_VE_aligned(
     const uint32_t* ld, uint8_t* epd_input, const uint8_t* conversion_lut, uint32_t epd_width
-);
-
-#ifdef RENDER_METHOD_I2S
-void calc_epd_input_1ppB_1k_S3_VE_aligned(
-    const uint32_t* ld, uint8_t* epd_input, const uint8_t* conversion_lut, uint32_t epd_width
 ) {
-    // dummy implementation, should never be called.
-    abort();
+    // Each 32-bit word in ld encodes 4 pixels; convert all of them
+    // using the helper that maps 4 pixels via the padded LUT.
+    uint32_t pixels = epd_width / 4;
+    for (uint32_t i = 0; i < pixels; ++i) {
+        *epd_input++ = lookup_pixels_in_VE_LUT(*(ld++), conversion_lut);
+    }
 }
-#endif
 
 /**
  * Lookup accelerated by the S3 Vector Extensions.
